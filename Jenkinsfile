@@ -12,6 +12,11 @@ pipeline {
                 bat 'docker image inspect catalog-service:build-%BUILD_NUMBER% --format "{{.Id}}"'
             }
         }
+        stage('Push Docker Image to AWS ECR') {
+            steps {
+                powershell(script: readFile('deploy/push-ecr.ps1'))
+            }
+        }
         stage('Deploy locally and check health') {
             steps { powershell(script: readFile('deploy/catalog-local.ps1')) }
         }
