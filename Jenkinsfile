@@ -1,57 +1,19 @@
 pipeline {
-
-    agent {
-        label 'windows-docker-agent02'
-    }
-
-    options {
-        disableConcurrentBuilds()
-        skipDefaultCheckout(true)
-    }
-
-    environment {
-        IMAGE_NAME = 'catalog-service'
-    }
-
+    agent { label 'windows-docker-agent02' }
+    options { disableConcurrentBuilds() }
+    triggers { pollSCM('H/5 * * * *') }
     stages {
-
-        stage('Checkout') {
+        stage('Check Docker') {
+            steps { bat 'docker version' }
+        }
+        stage('Build and test') {
             steps {
-                echo 'Checking out source code from GitHub'
-                checkout scm
+                bat 'docker build -t catalog-service:build-%BUILD_NUMBER% .'
+                bat 'docker image inspect catalog-service:build-%BUILD_NUMBER% --format "{{.Id}}"'
             }
         }
-
-        stage('Verify Environment') {
-            steps {
-                echo 'Checking Git and Docker'
-                bat 'git --version'
-                bat 'docker version'
-            }
-        }
-
-        stage('Build Docker Image') {
-            steps {
-                echo 'Building application and Docker image'
-
-                bat 'docker build -t %IMAGE_NAME%:build-%BUILD_NUMBER% .'
-            }
-        }
-
-        stage('Verify Docker Image') {
-            steps {
-                bat 'docker image inspect %IMAGE_NAME%:build-%BUILD_NUMBER% --format "{{.Id}}"'
-            }
-        }
-    }
-
-    post {
-        success {
-            echo 'Pipeline completed successfully!'
-        }
-
-        failure {
-            echo 'Pipeline execution failed!'
+        stage('Deploy locally and check health') {
+            steps { powershell(script: readFile('deploy/catalog-local.ps1')) }
         }
     }
 }
